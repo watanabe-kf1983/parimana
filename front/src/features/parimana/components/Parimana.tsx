@@ -96,11 +96,10 @@ function ParimanaHeader() {
 
 
 function ParimanaContent() {
-  const initialRaceId = useParams().raceId || undefined;
+  const raceId = useParams().raceId || undefined;
   const navigate = useNavigate();
   const [showControl, setShowControl] = useState<boolean>(false);
   const [raceSelected, setRaceSelected] = useState<boolean>(true);
-  const [raceId, setRaceId] = useState<string | undefined>(initialRaceId);
 
   useEffect(() => {
     const getAppInfo = async () => {
@@ -110,12 +109,7 @@ function ParimanaContent() {
     getAppInfo();
   }, []);
 
-  if (!initialRaceId && raceSelected) {
-    setRaceSelected(false);
-  }
-
   const onSetRaceId = (rid: string) => {
-    setRaceId(rid)
     setRaceSelected(true);
     navigate(`/analysis/${rid}`);
   };
@@ -137,7 +131,7 @@ function ParimanaContent() {
           backgroundColor: theme.palette.background.default
         }}>
         <RaceSelector
-          initialRaceId={initialRaceId}
+          initialRaceId={raceId}
           showControl={showControl}
           onSetRaceId={onSetRaceId}
           onClearRaceId={clearRaceId}
