@@ -53,6 +53,36 @@ resource "aws_cloudfront_origin_request_policy" "spa_origin_req" {
   query_strings_config { query_string_behavior = "none" }
 }
 
+# SPA html 用 Response Headers Policy（毎回再検証させ、デプロイ後に古い版が残らないように）
+resource "aws_cloudfront_response_headers_policy" "spa_no_cache" {
+  name    = "${var.project_name}-${var.env}-spa-no-cache"
+  comment = "SPA html: revalidate on every load"
+  custom_headers_config {
+    items {
+      header   = "Cache-Control"
+      value    = "no-cache"
+      override = true
+    }
+  }
+}
+
+# ハッシュ付きアセット用 Response Headers Policy（中身が変わればファイル名が変わるので長期キャッシュ）
+resource "aws_cloudfront_response_headers_policy" "assets_immutable" {
+  name    = "${var.project_name}-${var.env}-assets-immutable"
+  comment = "Hashed assets: cache for a year"
+  custom_headers_config {
+    items {
+      header   = "Cache-Control"
+      value    = "public, max-age=31536000, immutable"
+      override = true
+    }
+  }
+}
+
+data "aws_cloudfront_cache_policy" "managed_caching_optimized" {
+  name = "Managed-CachingOptimized"
+}
+
 data "aws_cloudfront_cache_policy" "managed_caching_disabled" {
   name = "Managed-CachingDisabled"
 }
@@ -95,14 +125,29 @@ resource "aws_cloudfront_distribution" "web_distribution" {
     allowed_methods = ["GET", "HEAD"]
     cached_methods  = ["GET", "HEAD"]
 
-    cache_policy_id          = aws_cloudfront_cache_policy.spa_cache.id
-    origin_request_policy_id = aws_cloudfront_origin_request_policy.spa_origin_req.id
+    cache_policy_id            = aws_cloudfront_cache_policy.spa_cache.id
+    origin_request_policy_id   = aws_cloudfront_origin_request_policy.spa_origin_req.id
+    response_headers_policy_id = aws_cloudfront_response_headers_policy.spa_no_cache.id
 
     # SPA用リクエストリライト
     function_association {
       event_type   = "viewer-request"
       function_arn = aws_cloudfront_function.spa_rewrite.arn
     }
+  }
+
+  # --- /assets/* (S3 / ハッシュ付きアセット) ---
+  ordered_cache_behavior {
+    path_pattern           = "/assets/*"
+    target_origin_id       = "S3-${aws_s3_bucket.web.id}"
+    viewer_protocol_policy = "redirect-to-https"
+
+    allowed_methods = ["GET", "HEAD"]
+    cached_methods  = ["GET", "HEAD"]
+
+    cache_policy_id            = data.aws_cloudfront_cache_policy.managed_caching_optimized.id
+    origin_request_policy_id   = aws_cloudfront_origin_request_policy.spa_origin_req.id
+    response_headers_policy_id = aws_cloudfront_response_headers_policy.assets_immutable.id
   }
 
   # --- /api/* (API Gateway) ---
