@@ -76,7 +76,7 @@ function ParimanaHeader() {
         backgroundColor: theme.palette.background.default
       }}>
         <Typography
-          component={RouterLink} to="/"
+          component={RouterLink} to="/" reloadDocument
           variant="h3"
           sx={{
             color: "inherit",
